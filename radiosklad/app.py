@@ -3,8 +3,8 @@
 Один процес, SQLite, файли (фото, даташити) у каталозі даних.
 Запуск:  python3 app.py serve        (порт з RADIOSKLAD_PORT, типово 8080)
 Бекап:   python3 app.py backup DIR   (зручно для cron)
+Пароль:  python3 app.py set-password  (якщо забули пароль входу)
 """
-import hmac
 import json
 import os
 import re
@@ -13,36 +13,46 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 import uuid
 import zipfile
 from datetime import date, datetime
 from urllib.parse import urlparse
 
-from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
-                   render_template, request, send_file, send_from_directory,
-                   url_for)
+from datetime import timedelta
+
+from flask import (Flask, abort, flash, g, jsonify, redirect, render_template,
+                   request, send_file, send_from_directory, session, url_for)
+from werkzeug.security import check_password_hash, generate_password_hash
 
 try:
     from PIL import Image, ImageOps
 except ImportError:  # фото зберігаються як є, без стиснення
     Image = None
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 SCHEMA_VERSION = 1
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.environ.get("RADIOSKLAD_DATA", os.path.join(BASE_DIR, "data"))
+DATA_DIR = os.environ.get("RADIOSKLAD_DATA") or (
+    "/var/lib/radiosklad" if os.path.isdir("/var/lib/radiosklad") else os.path.join(BASE_DIR, "data"))
 DB_PATH = os.path.join(DATA_DIR, "radiosklad.db")
 UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 PHOTO_DIR = os.path.join(UPLOAD_DIR, "photos")
 FILE_DIR = os.path.join(UPLOAD_DIR, "files")
 AUTO_BACKUP_DIR = os.path.join(DATA_DIR, "backups")
 MAX_UPLOAD_MB = int(os.environ.get("RADIOSKLAD_MAX_UPLOAD_MB", "200"))
-PASSWORD = os.environ.get("RADIOSKLAD_PASSWORD", "")
+# Старий спосіб (до 1.1.0): пароль у змінній середовища. Якщо в базі пароля ще
+# немає, він стане початковим паролем входу.
+ENV_PASSWORD = os.environ.get("RADIOSKLAD_PASSWORD", "")
+MIN_PASSWORD = 6
 
 PHOTO_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 
 
 # ---------------------------------------------------------------- база даних
@@ -106,19 +116,131 @@ def q(sql, args=(), one=False):
 
 # ---------------------------------------------------------------- захист
 
+def get_meta(key, con=None):
+    row = (con or db()).execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+    return row[0] if row else None
+
+
+def set_password(new_password, con=None):
+    con = con or db()
+    con.execute("INSERT INTO meta(key, value) VALUES ('password_hash', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (generate_password_hash(new_password),))
+    # Новий "епох" пароля: старі сесії на інших пристроях стають недійсними.
+    con.execute("INSERT INTO meta(key, value) VALUES ('session_epoch', ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (secrets.token_hex(8),))
+    con.commit()
+
+
+# Проста затримка після невдалих спроб входу (у пам'яті процесу).
+_failed = {}
+
+
+def too_many_attempts(ip):
+    count, last = _failed.get(ip, (0, 0.0))
+    return count >= 5 and time.time() - last < 60
+
+
+def note_failure(ip):
+    count, last = _failed.get(ip, (0, 0.0))
+    if time.time() - last > 600:
+        count = 0
+    _failed[ip] = (count + 1, time.time())
+
+
+PUBLIC_ENDPOINTS = {"login", "setup", "static"}
+
+
 @app.before_request
 def guard():
-    # Необов'язковий пароль (HTTP Basic), якщо задано RADIOSKLAD_PASSWORD.
-    if PASSWORD:
-        auth = request.authorization
-        if not auth or not hmac.compare_digest(auth.password or "", PASSWORD):
-            return Response("Потрібен пароль", 401,
-                            {"WWW-Authenticate": 'Basic realm="radiosklad", charset="UTF-8"'})
     # Простий захист від CSRF: POST тільки з цього ж сайту.
     if request.method == "POST":
         origin = request.headers.get("Origin") or request.headers.get("Referer")
         if origin and urlparse(origin).netloc != request.host:
             abort(403)
+    if request.endpoint in PUBLIC_ENDPOINTS:
+        return None
+    if not get_meta("password_hash"):
+        return redirect(url_for("setup"))
+    if not session.get("auth") or session.get("epoch") != get_meta("session_epoch"):
+        session.clear()
+        if request.path.startswith("/api/"):
+            abort(401)
+        return redirect(url_for("login", next=request.full_path if request.query_string else request.path))
+    return None
+
+
+def safe_next(target):
+    return target if target and target.startswith("/") and not target.startswith("//") else url_for("parts_list")
+
+
+def start_session(remember):
+    session.clear()
+    session["auth"] = True
+    session["epoch"] = get_meta("session_epoch")
+    session.permanent = bool(remember)
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if not get_meta("password_hash"):
+        return redirect(url_for("setup"))
+    if request.method == "POST":
+        ip = request.remote_addr or "?"
+        if too_many_attempts(ip):
+            flash("Забагато невдалих спроб. Зачекайте хвилину.", "error")
+        elif check_password_hash(get_meta("password_hash"), request.form.get("password", "")):
+            _failed.pop(ip, None)
+            start_session(request.form.get("remember"))
+            return redirect(safe_next(request.args.get("next")))
+        else:
+            note_failure(ip)
+            time.sleep(0.5)
+            flash("Неправильний пароль", "error")
+    return render_template("login.html", mode="login")
+
+
+@app.route("/setup", methods=["GET", "POST"])
+def setup():
+    if get_meta("password_hash"):
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        pw, pw2 = request.form.get("password", ""), request.form.get("password2", "")
+        if len(pw) < MIN_PASSWORD:
+            flash(f"Пароль має бути щонайменше {MIN_PASSWORD} символів", "error")
+        elif pw != pw2:
+            flash("Паролі не збігаються", "error")
+        else:
+            set_password(pw)
+            start_session(True)
+            flash("Пароль створено. Його можна змінити в розділі «Налаштування».", "ok")
+            return redirect(url_for("parts_list"))
+    return render_template("login.html", mode="setup")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.route("/settings", methods=["GET", "POST"])
+def settings():
+    if request.method == "POST":
+        old = request.form.get("old", "")
+        pw, pw2 = request.form.get("password", ""), request.form.get("password2", "")
+        if not check_password_hash(get_meta("password_hash"), old):
+            flash("Поточний пароль неправильний", "error")
+        elif len(pw) < MIN_PASSWORD:
+            flash(f"Новий пароль має бути щонайменше {MIN_PASSWORD} символів", "error")
+        elif pw != pw2:
+            flash("Нові паролі не збігаються", "error")
+        else:
+            set_password(pw)
+            start_session(True)
+            flash("Пароль змінено. На інших пристроях треба буде увійти знову.", "ok")
+            return redirect(url_for("settings"))
+    return render_template("settings.html")
 
 
 # ---------------------------------------------------------------- допоміжне
@@ -901,6 +1023,7 @@ def backup_import():
         fs.save(tmp)
     try:
         restore_from_zip(tmp.name)
+        start_session(True)  # пароль і сесії тепер з бекапу: лишаємо поточного користувача в системі
         flash("Бекап відновлено. Попередні дані збережено в автобекапі нижче.", "ok")
     except (ValueError, zipfile.BadZipFile, json.JSONDecodeError) as e:
         flash(f"Не вдалося відновити: {e}", "error")
@@ -917,14 +1040,19 @@ def too_large(e):
 
 # ---------------------------------------------------------------- запуск
 
-def setup():
+def bootstrap():
     init_db()
     app.secret_key = secret_key()
+    if ENV_PASSWORD:
+        con = connect()
+        if not get_meta("password_hash", con):
+            set_password(ENV_PASSWORD, con)
+        con.close()
 
 
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else "serve"
-    setup()
+    bootstrap()
     if cmd == "serve":
         host = os.environ.get("RADIOSKLAD_HOST", "0.0.0.0")
         port = int(os.environ.get("RADIOSKLAD_PORT", "8080"))
@@ -946,6 +1074,16 @@ def main(argv):
             old = sorted(f for f in os.listdir(dest_dir) if f.startswith("radiosklad-backup-"))
             for f in old[:-keep]:
                 os.remove(os.path.join(dest_dir, f))
+    elif cmd == "set-password":
+        import getpass
+        pw = argv[2] if len(argv) > 2 else getpass.getpass("Новий пароль: ")
+        if len(pw) < MIN_PASSWORD:
+            print(f"Пароль має бути щонайменше {MIN_PASSWORD} символів")
+            sys.exit(1)
+        con = connect()
+        set_password(pw, con)
+        con.close()
+        print("Пароль змінено")
     elif cmd == "restore" and len(argv) > 2:
         restore_from_zip(argv[2])
         print("Відновлено")
@@ -957,4 +1095,4 @@ def main(argv):
 if __name__ == "__main__":
     main(sys.argv)
 else:
-    setup()
+    bootstrap()

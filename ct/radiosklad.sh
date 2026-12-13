@@ -111,6 +111,13 @@ update_script() {
   rm -rf /opt/radiosklad/templates /opt/radiosklad/static
   cp -r "$tmp/radiosklad/." /opt/radiosklad/
   rm -rf "$tmp"
+cat >/usr/local/bin/radiosklad <<'WRAP'
+#!/bin/sh
+# Команди Радіоскладу від імені служби: radiosklad set-password | backup DIR [N] | restore ZIP
+set -a; . /etc/radiosklad.env; set +a
+exec runuser -u radiosklad -- /usr/bin/python3 /opt/radiosklad/app.py "$@"
+WRAP
+chmod +x /usr/local/bin/radiosklad
   STD apt-get install -y python3 python3-flask python3-waitress python3-pil
   msg_ok "Оновлено до ${latest}"
 

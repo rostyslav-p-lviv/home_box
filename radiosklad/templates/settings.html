@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Налаштування{% endblock %}
+{% block body %}
+<div class="pagehead"><h1>Налаштування</h1></div>
+<form class="panel form" method="post">
+  <h2>Змінити пароль</h2>
+  <label>Поточний пароль<input type="password" name="old" autocomplete="current-password" required></label>
+  <div class="row2">
+    <label>Новий пароль<input type="password" name="password" autocomplete="new-password" minlength="6" required></label>
+    <label>Ще раз<input type="password" name="password2" autocomplete="new-password" minlength="6" required></label>
+  </div>
+  <p class="muted small">Після зміни на інших пристроях треба буде увійти знову. Якщо забули пароль, у консолі контейнера виконайте:<br>
+    <code>radiosklad set-password</code></p>
+  <div class="actions"><button class="btn primary">Змінити пароль</button></div>
+</form>
+{% endblock %}

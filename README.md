@@ -52,15 +52,15 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/rostyslav-p-lviv/home_bo
 
 ### Пароль
 
-Типово програма відкрита для всіх у вашій локальній мережі. Щоб увімкнути пароль, впишіть його в `/etc/radiosklad.env` (`RADIOSKLAD_PASSWORD=...`) і виконайте `systemctl restart radiosklad`. Браузер спитає ім'я і пароль; ім'я може бути будь-яким. Не відкривайте програму в інтернет напряму: для доступу ззовні краще VPN (WireGuard, Tailscale).
+Під час першого відкриття програма попросить створити пароль. Змінити його можна в розділі «Налаштування». Якщо пароль забули, у консолі контейнера виконайте `radiosklad set-password`. Не відкривайте програму в інтернет напряму: для доступу ззовні краще VPN (WireGuard, Tailscale).
 
 ## Бекапи
 
 - **Вручну**: розділ «Бекап» → «Завантажити бекап». Відновлення там же.
 - **З командного рядка** (у контейнері):
   ```bash
-  sudo -u radiosklad python3 /opt/radiosklad/app.py backup /var/lib/radiosklad/backups 14
-  sudo -u radiosklad python3 /opt/radiosklad/app.py restore /шлях/до/бекапу.zip   # потім systemctl restart radiosklad
+  radiosklad backup /var/lib/radiosklad/backups 14
+  radiosklad restore /шлях/до/бекапу.zip   # потім systemctl restart radiosklad
   ```
 - **Засобами Proxmox**: увесь контейнер можна бекапити через Datacenter → Backup (vzdump) разом з іншими машинами.
 

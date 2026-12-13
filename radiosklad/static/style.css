@@ -39,6 +39,16 @@ nav { display: flex; gap: .25rem; flex-wrap: wrap; }
 nav a { padding: .4rem .75rem; border-radius: 8px; color: var(--muted); font-weight: 500; }
 nav a:hover { background: var(--bg); text-decoration: none; color: var(--ink); }
 nav a.on { background: var(--accent-soft); color: var(--accent); }
+.logout { margin: 0 0 0 auto; }
+.logout .linkbtn { color: var(--muted); font-weight: 500; }
+
+/* вхід */
+.auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.auth-box { width: 100%; max-width: 380px; }
+.auth-box .brand { justify-content: center; font-size: 1.4rem; margin-bottom: 1.25rem; }
+.auth-box .brand svg { width: 34px; height: 34px; }
+.auth-box h1 { font-size: 1.2rem; margin-bottom: .35rem; }
+.auth-box .btn { width: 100%; }
 
 main { max-width: 1200px; margin: 0 auto; padding: 1.25rem; }
 footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 2rem 0; }
@@ -170,6 +180,7 @@ label.check, .form label.check { flex-direction: row; align-items: center; gap: 
   main { padding: .85rem; }
   .top { gap: .5rem; padding: .5rem .85rem; }
   nav a { padding: .35rem .55rem; }
+  .logout { position: absolute; right: .85rem; top: .7rem; }
   .detail, .two, .row2, .row3 { grid-template-columns: 1fr; }
   .grid-form { grid-template-columns: 1fr 1fr; } .span2 { grid-column: span 2; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .65rem; }

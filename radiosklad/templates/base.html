@@ -20,7 +20,9 @@
     <a href="{{ url_for('invoices_list') }}" class="{{ 'on' if ep.startswith('invoice') }}">Накладні</a>
     <a href="{{ url_for('history') }}" class="{{ 'on' if ep == 'history' }}">Історія</a>
     <a href="{{ url_for('backup_page') }}" class="{{ 'on' if ep.startswith('backup') }}">Бекап</a>
+    <a href="{{ url_for('settings') }}" class="{{ 'on' if ep == 'settings' }}">Налаштування</a>
   </nav>
+  <form class="logout" method="post" action="{{ url_for('logout') }}"><button class="linkbtn">Вийти</button></form>
 </header>
 <main>
   {% with msgs = get_flashed_messages(with_categories=true) %}

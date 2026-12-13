@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ 'Створення пароля' if mode == 'setup' else 'Вхід' }} · Радіосклад</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}">
+</head>
+<body>
+<main class="auth">
+  <div class="auth-box">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="7" width="18" height="18" rx="3"/><path d="M11 2v5M16 2v5M21 2v5M11 25v5M16 25v5M21 25v5M2 11h5M2 16h5M2 21h5M25 11h5M25 16h5M25 21h5"/></svg>
+      Радіосклад
+    </div>
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+    {% endwith %}
+    <form class="panel form" method="post">
+      {% if mode == 'setup' %}
+        <h1>Створіть пароль</h1>
+        <p class="muted small">Ним ви входитимете в програму з будь-якого пристрою. Щонайменше 6 символів.</p>
+        <label>Пароль<input type="password" name="password" autocomplete="new-password" minlength="6" required autofocus></label>
+        <label>Ще раз<input type="password" name="password2" autocomplete="new-password" minlength="6" required></label>
+        <button class="btn primary">Створити і увійти</button>
+      {% else %}
+        <h1>Вхід</h1>
+        <label>Пароль<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+        <label class="check"><input type="checkbox" name="remember" value="1" checked> Запам'ятати на цьому пристрої</label>
+        <button class="btn primary">Увійти</button>
+      {% endif %}
+    </form>
+  </div>
+</main>
+</body>
+</html>

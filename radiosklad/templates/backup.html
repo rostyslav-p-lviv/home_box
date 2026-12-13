@@ -11,7 +11,7 @@
 
 <section class="panel">
   <h2>Імпорт</h2>
-  <p>Відновлення <b>замінює всі поточні дані</b> вмістом бекапу. Перед заміною програма сама збереже поточний стан в автобекап (список нижче), тож помилку можна відкотити.</p>
+  <p>Відновлення <b>замінює всі поточні дані</b> вмістом бекапу. Перед заміною програма сама збереже поточний стан в автобекап (список нижче), тож помилку можна відкотити. Пароль входу теж відновлюється з бекапу.</p>
   <form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('backup_import') }}" data-confirm="Замінити всі поточні дані вмістом бекапу?">
     <label>Файл бекапу (.zip)<input type="file" name="backup" accept=".zip,application/zip" required></label>
     <label class="check"><input type="checkbox" name="confirm" value="yes" required> Розумію, що поточні дані буде замінено</label>

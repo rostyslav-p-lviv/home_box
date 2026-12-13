@@ -80,7 +80,7 @@ RADIOSKLAD_HOST=0.0.0.0
 RADIOSKLAD_PORT=${PORT}
 # Максимальний розмір одного завантаження (МБ): великі даташити або бекап
 RADIOSKLAD_MAX_UPLOAD_MB=500
-# Якщо задати пароль, браузер питатиме його (ім'я користувача будь-яке)
+# Початковий пароль входу; діє, лише поки пароль не створено у вебінтерфейсі
 RADIOSKLAD_PASSWORD=
 EOF
   chmod 640 "$ENV_FILE"
@@ -127,6 +127,14 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+
+cat >/usr/local/bin/radiosklad <<'WRAP'
+#!/bin/sh
+# Команди Радіоскладу від імені служби: radiosklad set-password | backup DIR [N] | restore ZIP
+set -a; . /etc/radiosklad.env; set +a
+exec runuser -u radiosklad -- /usr/bin/python3 /opt/radiosklad/app.py "$@"
+WRAP
+chmod +x /usr/local/bin/radiosklad
 
 # Команда "update" в консолі контейнера, як у Proxmox VE Helper-Scripts
 cat >/usr/bin/update <<EOF
