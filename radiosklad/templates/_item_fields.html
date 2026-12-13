@@ -1,0 +1,8 @@
+<div class="row3">
+  <label>Кількість *<input type="number" name="qty" min="1" value="1" required></label>
+  <label>Ціна за шт., грн<input type="text" inputmode="decimal" name="price" value="0"></label>
+  <label>Покласти в контейнер
+    <select name="container_id" required>
+      {% for c in containers %}<option value="{{ c.id }}" {{ 'selected' if c.id == inv.default_container_id }}>{{ c.name }}</option>{% endfor %}
+    </select></label>
+</div>

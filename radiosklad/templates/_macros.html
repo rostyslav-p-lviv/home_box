@@ -1,0 +1,8 @@
+{% macro thumb(photo, alt='', cls='thumb') -%}
+  {% if photo %}<img class="{{ cls }}" src="{{ url_for('media_photo', name=photo) }}" alt="{{ alt }}" loading="lazy">
+  {%- else %}<div class="{{ cls }} noimg" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="7" y="7" width="18" height="18" rx="3"/><path d="M11 2v5M16 2v5M21 2v5M11 25v5M16 25v5M21 25v5M2 11h5M2 16h5M2 21h5M25 11h5M25 16h5M25 21h5"/></svg></div>{% endif %}
+{%- endmacro %}
+
+{% macro kind_label(k) -%}
+  {{ {'in': 'Прихід', 'move': 'Переміщення', 'out': 'Списання', 'unpost': 'Скасування приходу'}.get(k, k) }}
+{%- endmacro %}

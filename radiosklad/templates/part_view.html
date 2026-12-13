@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import thumb, kind_label %}
+{% block title %}{{ part.name }}{% endblock %}
+{% block body %}
+<a class="back" href="{{ url_for('parts_list') }}">← Усі деталі</a>
+<div class="detail">
+  <div class="detail-photo">{% if part.photo %}<a href="{{ url_for('media_photo', name=part.photo) }}" target="_blank">{{ thumb(part.photo, part.name, 'bigimg') }}</a>{% else %}{{ thumb(None, '', 'bigimg') }}{% endif %}</div>
+  <div class="detail-main">
+    <h1>{{ part.name }}</h1>
+    {% if part.model %}<div class="mono model">{{ part.model }}</div>{% endif %}
+    <div class="card-meta">
+      {% if part.category %}<a class="tag" href="{{ url_for('parts_list', category=part.category) }}">{{ part.category }}</a>{% endif %}
+      <span class="qty big {{ 'low' if total <= part.min_qty }}">{{ total }} шт.</span>
+      {% if part.min_qty %}<span class="muted small">мінімум {{ part.min_qty }}</span>{% endif %}
+    </div>
+    <div class="actions">
+      <a class="btn" href="{{ url_for('part_edit', part_id=part.id) }}">Редагувати</a>
+      <form method="post" action="{{ url_for('part_delete', part_id=part.id) }}" data-confirm="Видалити картку «{{ part.name }}» разом з файлами?">
+        <button class="btn ghost danger">Видалити</button></form>
+    </div>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>Опис та інструкція</h2>
+  {% if part.description %}<div class="prose">{{ part.description }}</div>
+  {% else %}<p class="muted">Опису немає. <a href="{{ url_for('part_edit', part_id=part.id) }}">Додати</a></p>{% endif %}
+</section>
+
+<section class="panel" id="stock">
+  <h2>Де лежить</h2>
+  {% if stock %}
+  <table class="tbl">
+    <tr><th>Контейнер</th><th>Місце</th><th class="num">Кількість</th></tr>
+    {% for s in stock %}
+    <tr><td><a href="{{ url_for('container_view', container_id=s.container_id) }}">{{ s.name }}</a></td>
+        <td class="muted">{{ s.location }}</td><td class="num">{{ s.qty }}</td></tr>
+    {% endfor %}
+  </table>
+  <div class="two">
+    <form class="inline-form" method="post" action="{{ url_for('part_move', part_id=part.id) }}">
+      <h3>Перемістити</h3>
+      <select name="from" required>{% for s in stock %}<option value="{{ s.container_id }}">з «{{ s.name }}» ({{ s.qty }})</option>{% endfor %}</select>
+      <select name="to" required><option value="">у контейнер…</option>{% for c in containers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+      <input type="number" name="qty" min="1" value="{{ stock[0].qty }}" required aria-label="Кількість">
+      <button class="btn primary">Перемістити</button>
+    </form>
+    <form class="inline-form" method="post" action="{{ url_for('part_writeoff', part_id=part.id) }}">
+      <h3>Списати (використано)</h3>
+      <select name="from" required>{% for s in stock %}<option value="{{ s.container_id }}">з «{{ s.name }}» ({{ s.qty }})</option>{% endfor %}</select>
+      <input type="number" name="qty" min="1" value="1" required aria-label="Кількість">
+      <input name="note" placeholder="Для чого (необов'язково)">
+      <button class="btn">Списати</button>
+    </form>
+  </div>
+  {% else %}
+  <p class="muted">Немає на складі. Деталі потрапляють на склад через <a href="{{ url_for('invoices_list') }}">прихідну накладну</a>.</p>
+  {% endif %}
+</section>
+
+<section class="panel" id="files">
+  <h2>Даташити та файли</h2>
+  {% if files %}
+  <ul class="files">
+    {% for f in files %}
+    <li><a href="{{ url_for('media_file', file_id=f.id) }}" target="_blank">📄 {{ f.title }}</a>
+        <span class="muted small">{{ f.size|filesize }}</span>
+        <a class="small" href="{{ url_for('media_file', file_id=f.id, download=1) }}">завантажити</a>
+        <form method="post" action="{{ url_for('part_file_delete', file_id=f.id) }}" data-confirm="Видалити файл «{{ f.title }}»?"><button class="linkbtn danger small">видалити</button></form></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form class="inline-form" method="post" enctype="multipart/form-data" action="{{ url_for('part_file_add', part_id=part.id) }}">
+    <input type="file" name="files" multiple required>
+    <button class="btn">Додати файли</button>
+  </form>
+</section>
+
+<section class="panel" id="links">
+  <h2>Посилання</h2>
+  {% if links %}
+  <ul class="files">
+    {% for l in links %}
+    <li><a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">🔗 {{ l.title }}</a>
+        <span class="muted small url">{{ l.url }}</span>
+        <form method="post" action="{{ url_for('part_link_delete', link_id=l.id) }}"><button class="linkbtn danger small">видалити</button></form></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form class="inline-form" method="post" action="{{ url_for('part_link_add', part_id=part.id) }}">
+    <input name="url" placeholder="https://…" required>
+    <input name="title" placeholder="Назва (необов'язково)">
+    <button class="btn">Додати посилання</button>
+  </form>
+</section>
+
+{% if history %}
+<section class="panel">
+  <h2>Рух</h2>
+  <table class="tbl">
+    <tr><th>Коли</th><th>Що</th><th>Звідки</th><th>Куди</th><th class="num">Шт.</th><th>Примітка</th></tr>
+    {% for m in history %}
+    <tr><td class="muted nowrap">{{ m.created_at[:16] }}</td><td>{{ kind_label(m.kind) }}</td>
+        <td>{{ m.from_name or '' }}</td><td>{{ m.to_name or '' }}</td><td class="num">{{ m.qty }}</td>
+        <td>{% if m.invoice_id %}<a href="{{ url_for('invoice_view', invoice_id=m.invoice_id) }}">{{ m.inv_number }}</a> {% endif %}{{ m.note }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+{% endblock %}

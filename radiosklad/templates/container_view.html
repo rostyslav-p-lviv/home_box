@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import thumb %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block body %}
+<a class="back" href="{{ url_for('containers_list') }}">← Усі контейнери</a>
+<div class="detail">
+  <div class="detail-photo">{{ thumb(c.photo, c.name, 'bigimg') }}</div>
+  <div class="detail-main">
+    <h1>{{ c.name }}</h1>
+    {% if c.location %}<div class="muted">📍 {{ c.location }}</div>{% endif %}
+    {% if c.description %}<div class="prose">{{ c.description }}</div>{% endif %}
+    <div class="card-meta"><span class="tag">{{ items|length }} позицій</span><span class="qty">{{ items|sum(attribute='qty') }} шт.</span></div>
+    <div class="actions">
+      <a class="btn" href="{{ url_for('container_form', container_id=c.id) }}">Редагувати</a>
+      <a class="btn ghost" href="{{ url_for('parts_list', container=c.id) }}">Показати картками</a>
+      <form method="post" action="{{ url_for('container_delete', container_id=c.id) }}" data-confirm="Видалити контейнер «{{ c.name }}»?">
+        <button class="btn ghost danger">Видалити</button></form>
+    </div>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>Вміст</h2>
+  {% if items %}
+  <form method="post" action="{{ url_for('container_move', container_id=c.id) }}" id="moveform">
+    <table class="tbl">
+      <tr><th><input type="checkbox" data-checkall="part" aria-label="Вибрати все"></th><th></th><th>Деталь</th><th class="num">Є</th><th class="num">Перемістити</th></tr>
+      {% for p in items %}
+      <tr>
+        <td><input type="checkbox" name="part" value="{{ p.id }}" aria-label="Вибрати {{ p.name }}"></td>
+        <td>{{ thumb(p.photo, '', 'tiny') }}</td>
+        <td><a href="{{ url_for('part_view', part_id=p.id) }}">{{ p.name }}</a> {% if p.model %}<span class="mono muted small">{{ p.model }}</span>{% endif %}</td>
+        <td class="num">{{ p.qty }}</td>
+        <td class="num"><input type="number" class="qtyin" name="qty_{{ p.id }}" min="1" max="{{ p.qty }}" value="{{ p.qty }}" aria-label="Кількість"></td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if others %}
+    <div class="inline-form">
+      <span>Вибрані перемістити в</span>
+      <select name="to" required><option value="">контейнер…</option>{% for o in others %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}</select>
+      <button class="btn primary">Перемістити</button>
+    </div>
+    {% else %}<p class="muted">Щоб переміщати, створіть ще один контейнер.</p>{% endif %}
+  </form>
+  {% else %}<p class="muted">Порожньо.</p>{% endif %}
+</section>
+{% endblock %}

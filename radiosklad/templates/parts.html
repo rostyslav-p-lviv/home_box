@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import thumb %}
+{% block title %}Деталі{% endblock %}
+{% block body %}
+<div class="pagehead">
+  <h1>Деталі <span class="count">{{ parts|length }}</span></h1>
+  <a class="btn primary" href="{{ url_for('part_new') }}">+ Нова картка</a>
+</div>
+
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ search }}" placeholder="Пошук: назва, маркування, опис" autofocus>
+  <select name="category" onchange="this.form.submit()">
+    <option value="">Усі категорії</option>
+    {% for c in categories %}<option {{ 'selected' if c == category }}>{{ c }}</option>{% endfor %}
+  </select>
+  <select name="container" onchange="this.form.submit()">
+    <option value="">Усі контейнери</option>
+    {% for c in containers %}<option value="{{ c.id }}" {{ 'selected' if c.id == container }}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <label class="check"><input type="checkbox" name="low" value="1" {{ 'checked' if low }} onchange="this.form.submit()"> Закінчуються</label>
+  <button class="btn">Знайти</button>
+</form>
+
+{% if parts %}
+<div class="grid">
+  {% for p in parts %}
+  <a class="card" href="{{ url_for('part_view', part_id=p.id) }}">
+    {{ thumb(p.photo, p.name) }}
+    <div class="card-body">
+      <div class="card-title">{{ p.name }}</div>
+      {% if p.model %}<div class="mono muted">{{ p.model }}</div>{% endif %}
+      <div class="card-meta">
+        {% if p.category %}<span class="tag">{{ p.category }}</span>{% endif %}
+        <span class="qty {{ 'low' if p.total <= p.min_qty }}">{{ p.total }} шт.</span>
+      </div>
+      {% if p.places %}<div class="places">{{ p.places }}</div>{% endif %}
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty">
+  {% if search or category or container or low %}
+    <p>Нічого не знайдено за цими умовами.</p>
+    <a class="btn" href="{{ url_for('parts_list') }}">Скинути фільтри</a>
+  {% else %}
+    <p>Карток ще немає. Створіть першу вручну або через прихідну накладну.</p>
+    <a class="btn primary" href="{{ url_for('part_new') }}">+ Нова картка</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

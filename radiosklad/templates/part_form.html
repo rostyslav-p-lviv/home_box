@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import thumb %}
+{% block title %}{{ 'Редагування' if part else 'Нова картка' }}{% endblock %}
+{% block body %}
+<div class="pagehead">
+  <h1>{{ 'Редагування: ' ~ part.name if part else 'Нова картка деталі' }}</h1>
+</div>
+<form class="panel form" method="post" enctype="multipart/form-data">
+  {% set prefix = '' %}
+  {% include '_part_fields.html' %}
+  {% if part and part.photo %}
+    <div class="photo-edit">{{ thumb(part.photo, part.name, 'mini') }}
+      <label class="check"><input type="checkbox" name="remove_photo" value="1"> Прибрати фото</label></div>
+  {% endif %}
+  <p class="muted small">Даташити й посилання додаються на сторінці картки після збереження.</p>
+  <div class="actions">
+    <button class="btn primary">Зберегти</button>
+    <a class="btn ghost" href="{{ url_for('part_view', part_id=part.id) if part else url_for('parts_list') }}">Скасувати</a>
+  </div>
+</form>
+{% endblock %}

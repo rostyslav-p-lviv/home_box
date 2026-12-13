@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import thumb %}
+{% block title %}Контейнери{% endblock %}
+{% block body %}
+<div class="pagehead">
+  <h1>Контейнери <span class="count">{{ containers|length }}</span></h1>
+  <a class="btn primary" href="{{ url_for('container_form') }}">+ Новий контейнер</a>
+</div>
+{% if containers %}
+<div class="grid">
+  {% for c in containers %}
+  <a class="card" href="{{ url_for('container_view', container_id=c.id) }}">
+    {{ thumb(c.photo, c.name) }}
+    <div class="card-body">
+      <div class="card-title">{{ c.name }}</div>
+      {% if c.location %}<div class="muted">{{ c.location }}</div>{% endif %}
+      <div class="card-meta"><span class="tag">{{ c.kinds }} позицій</span><span class="qty">{{ c.pieces }} шт.</span></div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty">
+  <p>Контейнерів ще немає. Контейнер — це коробка, касетниця, шухляда чи полиця, де лежать деталі.</p>
+  <a class="btn primary" href="{{ url_for('container_form') }}">+ Новий контейнер</a>
+</div>
+{% endif %}
+{% endblock %}

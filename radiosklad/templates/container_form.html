@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import thumb %}
+{% block title %}{{ 'Редагування' if c else 'Новий контейнер' }}{% endblock %}
+{% block body %}
+<div class="pagehead"><h1>{{ 'Редагування: ' ~ c.name if c else 'Новий контейнер' }}</h1></div>
+<form class="panel form" method="post" enctype="multipart/form-data">
+  <label>Назва *<input name="name" value="{{ c.name if c }}" required placeholder="напр. Касетниця A, Коробка №3"></label>
+  <label>Де знаходиться<input name="location" value="{{ c.location if c }}" placeholder="Шафа в майстерні, полиця 2"></label>
+  <label>Опис<textarea name="description" rows="3">{{ c.description if c }}</textarea></label>
+  <label>Фото<input type="file" name="photo" accept="image/*"></label>
+  {% if c and c.photo %}<div class="photo-edit">{{ thumb(c.photo, c.name, 'mini') }}
+    <label class="check"><input type="checkbox" name="remove_photo" value="1"> Прибрати фото</label></div>{% endif %}
+  <div class="actions">
+    <button class="btn primary">Зберегти</button>
+    <a class="btn ghost" href="{{ url_for('container_view', container_id=c.id) if c else url_for('containers_list') }}">Скасувати</a>
+  </div>
+</form>
+{% endblock %}

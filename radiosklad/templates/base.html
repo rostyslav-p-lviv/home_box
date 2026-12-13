@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Радіосклад{% endblock %} · Радіосклад</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='7' y='7' width='18' height='18' rx='3' fill='%231f7a4d'/><g stroke='%231f7a4d' stroke-width='2'><path d='M11 2v5M16 2v5M21 2v5M11 25v5M16 25v5M21 25v5M2 11h5M2 16h5M2 21h5M25 11h5M25 16h5M25 21h5'/></g></svg>">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('parts_list') }}">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="7" width="18" height="18" rx="3"/><path d="M11 2v5M16 2v5M21 2v5M11 25v5M16 25v5M21 25v5M2 11h5M2 16h5M2 21h5M25 11h5M25 16h5M25 21h5"/></svg>
+    Радіосклад
+  </a>
+  {% set ep = request.endpoint or '' %}
+  <nav>
+    <a href="{{ url_for('parts_list') }}" class="{{ 'on' if ep.startswith('part') }}">Деталі</a>
+    <a href="{{ url_for('containers_list') }}" class="{{ 'on' if ep.startswith('container') }}">Контейнери</a>
+    <a href="{{ url_for('invoices_list') }}" class="{{ 'on' if ep.startswith('invoice') }}">Накладні</a>
+    <a href="{{ url_for('history') }}" class="{{ 'on' if ep == 'history' }}">Історія</a>
+    <a href="{{ url_for('backup_page') }}" class="{{ 'on' if ep.startswith('backup') }}">Бекап</a>
+  </nav>
+</header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block body %}{% endblock %}
+</main>
+<footer>Радіосклад {{ app_version }}</footer>
+<script src="{{ url_for('static', filename='app.js') }}?v={{ app_version }}"></script>
+</body>
+</html>

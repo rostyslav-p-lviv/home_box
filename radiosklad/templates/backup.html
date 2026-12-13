@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Бекап{% endblock %}
+{% block body %}
+<div class="pagehead"><h1>Бекап</h1></div>
+
+<section class="panel">
+  <h2>Експорт</h2>
+  <p>Один zip-файл з усім: база, фото, даташити. Зараз у базі {{ stats.parts }} карток, {{ stats.containers }} контейнерів, {{ stats.invoices }} накладних, {{ stats.files }} файлів.</p>
+  <a class="btn primary" href="{{ url_for('backup_export') }}">Завантажити бекап</a>
+</section>
+
+<section class="panel">
+  <h2>Імпорт</h2>
+  <p>Відновлення <b>замінює всі поточні дані</b> вмістом бекапу. Перед заміною програма сама збереже поточний стан в автобекап (список нижче), тож помилку можна відкотити.</p>
+  <form class="form" method="post" enctype="multipart/form-data" action="{{ url_for('backup_import') }}" data-confirm="Замінити всі поточні дані вмістом бекапу?">
+    <label>Файл бекапу (.zip)<input type="file" name="backup" accept=".zip,application/zip" required></label>
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required> Розумію, що поточні дані буде замінено</label>
+    <div class="actions"><button class="btn">Відновити з бекапу</button></div>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Автобекапи на сервері</h2>
+  <p class="muted small">Сюди пишуться копії перед кожним імпортом і щоденні бекапи з cron (якщо налаштовано інсталятором).</p>
+  {% if autos %}
+  <ul class="files">
+    {% for a in autos %}<li><a href="{{ url_for('backup_auto_download', name=a.name) }}">💾 {{ a.name }}</a> <span class="muted small">{{ a.size|filesize }}</span></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">Поки немає.</p>{% endif %}
+</section>
+{% endblock %}

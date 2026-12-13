@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% from '_macros.html' import thumb %}
+{% block title %}Накладна {{ inv.number }}{% endblock %}
+{% block body %}
+{% set draft = inv.status == 'draft' %}
+<a class="back" href="{{ url_for('invoices_list') }}">← Усі накладні</a>
+<div class="pagehead">
+  <h1>Накладна {{ inv.number }} <span class="status {{ inv.status }}">{{ 'чернетка' if draft else 'проведена ' ~ (inv.posted_at or '')[:16] }}</span></h1>
+</div>
+
+{% if draft %}
+<form class="panel form grid-form" method="post" action="{{ url_for('invoice_header', invoice_id=inv.id) }}">
+  <label>Номер<input name="number" value="{{ inv.number }}"></label>
+  <label>Дата<input type="date" name="date" value="{{ inv.date }}"></label>
+  <label>Постачальник<input name="supplier" value="{{ inv.supplier }}" placeholder="AliExpress, Radioelement…"></label>
+  <label>Контейнер за замовчуванням
+    <select name="default_container_id"><option value="">—</option>
+      {% for c in containers %}<option value="{{ c.id }}" {{ 'selected' if c.id == inv.default_container_id }}>{{ c.name }}</option>{% endfor %}</select></label>
+  <label class="span2">Примітка<input name="note" value="{{ inv.note }}"></label>
+  <div class="actions span2"><button class="btn">Зберегти шапку</button></div>
+</form>
+{% else %}
+<div class="panel">
+  <div class="kv"><span>Дата</span>{{ inv.date }}</div>
+  {% if inv.supplier %}<div class="kv"><span>Постачальник</span>{{ inv.supplier }}</div>{% endif %}
+  {% if inv.note %}<div class="kv"><span>Примітка</span>{{ inv.note }}</div>{% endif %}
+</div>
+{% endif %}
+
+<section class="panel">
+  <h2>Позиції</h2>
+  {% if items %}
+  <table class="tbl">
+    <tr><th></th><th>Деталь</th><th>Контейнер</th><th class="num">Кількість</th><th class="num">Ціна, грн</th><th class="num">Сума</th>{% if draft %}<th></th>{% endif %}</tr>
+    {% for it in items %}
+    {% if draft %}
+    <tr>
+      <td>{{ thumb(it.photo, '', 'tiny') }}</td>
+      <td><a href="{{ url_for('part_view', part_id=it.part_id) }}">{{ it.name }}</a> {% if it.model %}<span class="mono muted small">{{ it.model }}</span>{% endif %}</td>
+      <td><select name="container_id" form="it{{ it.id }}">{% for c in containers %}<option value="{{ c.id }}" {{ 'selected' if c.id == it.container_id }}>{{ c.name }}</option>{% endfor %}</select></td>
+      <td class="num"><input type="number" class="qtyin" name="qty" min="1" value="{{ it.qty }}" form="it{{ it.id }}" aria-label="Кількість"></td>
+      <td class="num"><input type="text" inputmode="decimal" class="qtyin" name="price" value="{{ it.price }}" form="it{{ it.id }}" aria-label="Ціна"></td>
+      <td class="num">{{ (it.qty * it.price)|money }}</td>
+      <td class="nowrap"><form id="it{{ it.id }}" method="post" action="{{ url_for('invoice_item_update', invoice_id=inv.id, item_id=it.id) }}">
+        <button class="linkbtn small">зберегти</button>
+        <button class="linkbtn danger small" name="delete" value="1">прибрати</button></form></td>
+    </tr>
+    {% else %}
+    <tr>
+      <td>{{ thumb(it.photo, '', 'tiny') }}</td>
+      <td><a href="{{ url_for('part_view', part_id=it.part_id) }}">{{ it.name }}</a> {% if it.model %}<span class="mono muted small">{{ it.model }}</span>{% endif %}</td>
+      <td><a href="{{ url_for('container_view', container_id=it.container_id) }}">{{ it.container_name }}</a></td>
+      <td class="num">{{ it.qty }}</td><td class="num">{{ it.price|money }}</td><td class="num">{{ (it.qty * it.price)|money }}</td>
+    </tr>
+    {% endif %}
+    {% endfor %}
+    <tr class="total"><td></td><td colspan="2">Разом</td><td class="num">{{ items|sum(attribute='qty') }}</td><td></td><td class="num">{{ total|money }}</td>{% if draft %}<td></td>{% endif %}</tr>
+  </table>
+  {% else %}<p class="muted">Позицій ще немає. Додайте існуючу картку або створіть нову нижче.</p>{% endif %}
+</section>
+
+{% if draft %}
+{% if not containers %}
+<div class="flash error">Спершу <a href="{{ url_for('container_form') }}">створіть контейнер</a>, куди класти деталі.</div>
+{% endif %}
+<section class="panel">
+  <div class="tabs" role="tablist">
+    <button type="button" class="tab on" data-tab="existing">Додати існуючу картку</button>
+    <button type="button" class="tab" data-tab="new">Створити нову картку</button>
+  </div>
+
+  <form class="tabpane form" data-pane="existing" method="post" action="{{ url_for('invoice_item_add', invoice_id=inv.id) }}">
+    <input type="hidden" name="part_id" id="part_id">
+    <label>Пошук деталі<input type="search" id="partsearch" placeholder="Почніть вводити назву або маркування" autocomplete="off"></label>
+    <div id="results" class="pick-grid"></div>
+    <div id="picked" class="picked" hidden></div>
+    {% set ctx = 'ex' %}{% include '_item_fields.html' %}
+    <div class="actions"><button class="btn primary">Додати в накладну</button></div>
+  </form>
+
+  <form class="tabpane form" data-pane="new" method="post" enctype="multipart/form-data" action="{{ url_for('invoice_item_add', invoice_id=inv.id) }}" hidden>
+    <input type="hidden" name="mode" value="new">
+    {% set prefix = 'new_' %}{% set part = None %}{% set rows = 3 %}
+    {% include '_part_fields.html' %}
+    {% set ctx = 'nw' %}{% include '_item_fields.html' %}
+    <div class="actions"><button class="btn primary">Створити картку і додати</button></div>
+  </form>
+</section>
+
+<div class="actions end">
+  <form method="post" action="{{ url_for('invoice_delete', invoice_id=inv.id) }}" data-confirm="Видалити чернетку накладної?"><button class="btn ghost danger">Видалити чернетку</button></form>
+  {% if items %}
+  <form method="post" action="{{ url_for('invoice_post', invoice_id=inv.id) }}" data-confirm="Провести накладну? Деталі буде додано на склад.">
+    <button class="btn primary big">Провести накладну</button></form>
+  {% endif %}
+</div>
+{% else %}
+<div class="actions end">
+  <form method="post" action="{{ url_for('invoice_unpost', invoice_id=inv.id) }}" data-confirm="Скасувати проведення? Кількість буде знято зі складу.">
+    <button class="btn ghost">Скасувати проведення</button></form>
+</div>
+{% endif %}
+{% endblock %}

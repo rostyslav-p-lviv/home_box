@@ -1,0 +1,12 @@
+{# Поля картки деталі. prefix використовується у формі накладної (new_). #}
+<label>Назва *<input name="{{ prefix }}name" value="{{ part.name if part }}" required placeholder="напр. Arduino Nano, резистор 10 кОм"></label>
+<div class="row2">
+  <label>Маркування / модель<input name="{{ prefix }}model" value="{{ part.model if part }}" class="mono" placeholder="ATmega328P, LM7805"></label>
+  <label>Категорія<input name="{{ prefix }}category" value="{{ part.category if part }}" list="categories" placeholder="Модулі, Резистори…"></label>
+</div>
+<datalist id="categories">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+<label>Опис та інструкція<textarea name="{{ prefix }}description" rows="{{ rows or 6 }}" placeholder="Розпіновка, напруга живлення, як підключати, бібліотеки…">{{ part.description if part }}</textarea></label>
+<div class="row2">
+  <label>Фото<input type="file" name="{{ prefix }}photo" accept="image/*"></label>
+  <label>Мінімальний залишок<input type="number" name="{{ prefix }}min_qty" min="0" value="{{ part.min_qty if part else 0 }}"></label>
+</div>

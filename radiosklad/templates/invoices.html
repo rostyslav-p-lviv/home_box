@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Накладні{% endblock %}
+{% block body %}
+<div class="pagehead">
+  <h1>Прихідні накладні <span class="count">{{ invoices|length }}</span></h1>
+  <form method="post" action="{{ url_for('invoice_new') }}"><button class="btn primary">+ Нова накладна</button></form>
+</div>
+{% if invoices %}
+<div class="grid wide">
+  {% for i in invoices %}
+  <a class="card inv" href="{{ url_for('invoice_view', invoice_id=i.id) }}">
+    <div class="card-body">
+      <div class="card-title">{{ i.number or 'без номера' }} <span class="status {{ i.status }}">{{ 'проведена' if i.status == 'posted' else 'чернетка' }}</span></div>
+      <div class="muted">{{ i.date }}{% if i.supplier %} · {{ i.supplier }}{% endif %}</div>
+      <div class="card-meta"><span class="tag">{{ i.lines }} позицій</span><span class="qty">{{ i.pieces }} шт.</span>{% if i.total %}<span class="muted">{{ i.total|money }} грн</span>{% endif %}</div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty"><p>Накладних ще немає. Накладна — це одна покупка або посилка: додайте в неї деталі, і після проведення вони з'являться на складі.</p></div>
+{% endif %}
+{% endblock %}
