@@ -67,10 +67,14 @@ cancel() { stop_spinner; echo -e "\n${TAB}${YW}Скасовано користу
 LOG="/tmp/${NSAPP}-$(date +%Y%m%d-%H%M%S).log"
 STD() { "$@" >>"$LOG" 2>&1; }
 
+SERVICE_STOPPED=0
 on_error() {
   local code=$? line=$1
   stop_spinner
   msg_error "Помилка (код $code) у рядку $line. Деталі в $LOG"
+  if [[ "$SERVICE_STOPPED" == "1" ]]; then
+    systemctl start radiosklad >/dev/null 2>&1 && msg_ok "Службу знову запущено (стара версія)"
+  fi
   exit "$code"
 }
 trap 'on_error $LINENO' ERR
@@ -96,12 +100,19 @@ update_script() {
     exit 0
   fi
 
+  # Шлях до даних і решта налаштувань служби
+  set -a
+  # shellcheck disable=SC1091
+  . /etc/radiosklad.env
+  set +a
+
   msg_info "Зупиняю службу"
   systemctl stop radiosklad
+  SERVICE_STOPPED=1
   msg_ok "Службу зупинено"
 
   msg_info "Роблю бекап даних"
-  STD runuser -u radiosklad -- /usr/bin/python3 /opt/radiosklad/app.py backup /var/lib/radiosklad/backups 14
+  STD runuser -u radiosklad -- /usr/bin/python3 /opt/radiosklad/app.py backup "${RADIOSKLAD_DATA:-/var/lib/radiosklad}/backups" 14
   msg_ok "Бекап у /var/lib/radiosklad/backups"
 
   msg_info "Оновлюю ${current:-?} → ${latest}"
