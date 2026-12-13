@@ -190,9 +190,13 @@ build_container() {
 
   msg_info "Оновлюю список шаблонів"
   STD pveam update || true
-  template="$(pveam available --section system | awk '{print $2}' | grep -E "^debian-${OS_VERSION}-standard" | sort -V | tail -1)"
+  # Шаблони є для amd64 і arm64 з однаковою назвою: беремо лише архітектуру цього хоста.
+  local arch
+  arch="$(dpkg --print-architecture)"
+  template="$(pveam available --section system | awk '{print $2}' \
+    | grep -E "^debian-${OS_VERSION}-standard_.*_${arch}\.tar\." | sort -V | tail -1)" || true
   if [[ -z "$template" ]]; then
-    msg_error "Шаблон Debian ${OS_VERSION} не знайдено"; exit 1
+    msg_error "Шаблон Debian ${OS_VERSION} для ${arch} не знайдено"; exit 1
   fi
   msg_ok "Шаблон ${BL}${template}"
   if ! pveam list "$template_storage" | grep -q "$template"; then
@@ -206,7 +210,7 @@ build_container() {
   local args=(
     --hostname "$CT_HOSTNAME" --tags "${var_tags}" --ostype debian
     --cores "$CORE_COUNT" --memory "$RAM_SIZE" --swap 512
-    --rootfs "${container_storage}:${DISK_SIZE}" --net0 "$net"
+    --rootfs "${container_storage}:${DISK_SIZE}" --net0 "$net" --arch "$arch"
     --unprivileged "$var_unprivileged" --features nesting=1 --onboot 1
   )
   [[ -n "$PW" ]] && args+=(--password "$PW")
@@ -216,7 +220,11 @@ build_container() {
   msg_ok "Контейнер ${BL}${CT_ID}${CL}${GN} створено"
 
   msg_info "Запускаю контейнер"
-  pct start "$CT_ID"
+  if ! STD pct start "$CT_ID"; then
+    msg_error "Контейнер ${CT_ID} не запустився. Причина: pct start ${CT_ID} --debug"
+    msg_error "Видалити невдалий контейнер: pct destroy ${CT_ID}"
+    exit 1
+  fi
   local i
   for i in $(seq 1 30); do
     IP="$(pct exec "$CT_ID" -- hostname -I 2>/dev/null | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | head -1)" || true
